@@ -11,7 +11,7 @@
   "fmc": {
    "errors": 0,
    "listed": 0,
-   "listing_error": "HTTP 404 https://www.bnm.gov.my/committees/fmc/statements",
+   "listing_error": "listing parsed to 0 rows (layout change?)",
    "not_an_article": 0,
    "ok": 0,
    "stored": 71
@@ -50,7 +50,7 @@
   }
  },
  "total_stored": 816,
- "updated_at": "2026-11-28T09:40:28+00:00",
+ "updated_at": "2026-12-01T09:10:15+00:00",
  "years": {
   "2009": {
    "errors": 0,
