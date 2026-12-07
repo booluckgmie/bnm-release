@@ -14,6 +14,7 @@ on:
 
 permissions:
   contents: write
+  issues: write   # scraper.alert opens one issue when a source stops working
 
 concurrency:
   group: update-notices
@@ -73,3 +74,10 @@ jobs:
             sleep $((attempt * 10))
           done
           echo "push failed after 4 attempts"; exit 1
+
+      - name: Health alert (one GitHub issue when a source stops working)
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m scraper.alert

@@ -110,9 +110,20 @@ def root(response: Response):
     }
 
 
+@lru_cache(maxsize=1)
+def collector_health() -> dict | None:
+    p = DATA / "health.json"
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+
+
 @app.get("/health", tags=["meta"])
-def health():
-    return {"ok": bool(index()), "notices": len(index())}
+def health(response: Response):
+    """`ok` says the API itself can serve data. `collector` says whether the collector can still read BNM:
+    its problems, and the last time every source worked (the page warns when that is old)."""
+    _set_cache(response)
+    h = collector_health()
+    return {"ok": bool(index()), "notices": len(index()),
+            "collector": None if h is None else {k: h.get(k) for k in ("ok", "problems", "notes", "last_success_at")}}
 
 
 @app.get("/years", tags=["meta"])
