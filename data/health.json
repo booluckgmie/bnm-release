@@ -1,5 +1,5 @@
 {
- "last_success_at": "2026-12-07T16:08:00+00:00",
+ "last_success_at": "2026-12-08T09:56:55+00:00",
  "notes": [],
  "ok": true,
  "problems": [],
@@ -10,7 +10,7 @@
   },
   "fmc": {
    "failing_since": null,
-   "last_ok_at": "2026-12-07T16:08:00+00:00",
+   "last_ok_at": "2026-12-08T09:56:55+00:00",
    "problem": null,
    "status": "ok"
   },
@@ -20,7 +20,7 @@
   },
   "notice": {
    "failing_since": null,
-   "last_ok_at": "2026-12-07T16:08:00+00:00",
+   "last_ok_at": "2026-12-08T09:56:55+00:00",
    "problem": null,
    "status": "ok"
   },
@@ -30,13 +30,13 @@
   },
   "press": {
    "failing_since": null,
-   "last_ok_at": "2026-12-07T16:08:00+00:00",
+   "last_ok_at": "2026-12-08T09:56:55+00:00",
    "problem": null,
    "status": "ok"
   },
   "speech": {
    "failing_since": null,
-   "last_ok_at": "2026-12-07T16:08:00+00:00",
+   "last_ok_at": "2026-12-08T09:56:55+00:00",
    "problem": null,
    "status": "ok"
   }
