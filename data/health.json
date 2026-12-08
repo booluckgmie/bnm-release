@@ -1,0 +1,44 @@
+{
+ "last_success_at": "2026-12-07T16:08:00+00:00",
+ "notes": [],
+ "ok": true,
+ "problems": [],
+ "sources": {
+  "fep": {
+   "note": "BNM removed the foreign exchange policy announcements page in its Nov 2026 relaunch.",
+   "status": "retired"
+  },
+  "fmc": {
+   "failing_since": null,
+   "last_ok_at": "2026-12-07T16:08:00+00:00",
+   "problem": null,
+   "status": "ok"
+  },
+  "mps": {
+   "note": "BNM removed the OPR decisions table in its Nov 2026 relaunch; new Monetary Policy Statements are published as press releases and are collected with them.",
+   "status": "retired"
+  },
+  "notice": {
+   "failing_since": null,
+   "last_ok_at": "2026-12-07T16:08:00+00:00",
+   "problem": null,
+   "status": "ok"
+  },
+  "policy": {
+   "note": "BNM merged the policy-document tables into Standards & Guidelines; new policy documents, exposure drafts and discussion papers are published as public notices and are collected with them.",
+   "status": "retired"
+  },
+  "press": {
+   "failing_since": null,
+   "last_ok_at": "2026-12-07T16:08:00+00:00",
+   "problem": null,
+   "status": "ok"
+  },
+  "speech": {
+   "failing_since": null,
+   "last_ok_at": "2026-12-07T16:08:00+00:00",
+   "problem": null,
+   "status": "ok"
+  }
+ }
+}

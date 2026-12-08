@@ -3,6 +3,129 @@
   "attachments": [
    {
     "ext": "pdf",
+    "filename": "exposure-draft-on-prudent-and-professional-conduct-of-financial-advisers.pdf",
+    "label": "Exposure Draft on Prudent and Professional Conduct of Financial Advisers",
+    "url": "https://www.bnm.gov.my/media/xuvdwhwu/exposure-draft-on-prudent-and-professional-conduct-of-financial-advisers.pdf"
+   }
+  ],
+  "body_hash": "1ec338402840576b4159c10fa71c146db0c58e5c81aff041322c66d8c9b1427f",
+  "body_text": "This Exposure Draft (ED) sets out Bank Negara Malaysia’s regulatory requirements and guidance to promote the prudent and professional conduct of approved financial advisers and/or approved Islamic financial advisers (approved financial advisers). The requirements are intended to strengthen expectations on governance, business conduct, professionalism and submission requirements for approval and renewal of approval.\nThe requirements further recognise aggregators and similar digital platforms within the financial advisory landscape, by recognising them as a subcategory of approved financial advisers. In view of their distinct nature and business model compared to traditional financial advisers, this ED adopts a differentiated and proportionate regulatory approach, with certain requirements tailored according to the activities undertaken and the risks posed by each category of approved financial adviser.\nThe requirements in this ED will be incorporated into the Policy Document on the Prudent and Professional Conduct of Financial Advisers. Upon finalisation, the revised requirements will apply to approved financial advisers and persons intending to become approved financial advisers.\nThis ED shall be read together with the Exposure Draft on Digital Insurance and Takaful Distribution by Approved Persons, and the Exposure Draft on Proper Advice Practices for Insurance and Takaful Business.\nIssuance Date\n7 December 2026\nIssuing Department\nJabatan Konsumer dan Amalan Pasaran\nDocument\nExposure Draft on Prudent and Professional Conduct of Financial Advisers",
+  "category": "notice",
+  "content_hash": "a5e0fc54d60ff625d4d7cf76423b1d334ddab109b5cd67aaee124763dbf2339d",
+  "fetch_error": null,
+  "fetch_status": "ok",
+  "first_seen_at": "2026-12-07T16:07:48+00:00",
+  "id": "exposure-draft-on-prudent-and-professional-conduct-of-financial-advisers",
+  "last_changed_at": "2026-12-07T16:07:48+00:00",
+  "last_checked_at": "2026-12-07T16:08:08+00:00",
+  "link_url": "https://www.bnm.gov.my/news-publications/all-news/exposure-draft-on-prudent-and-professional-conduct-of-financial-advisers/",
+  "listed": true,
+  "published_date": "2026-12-07",
+  "release_date": null,
+  "site_category": "Public Notices",
+  "title": "Exposure Draft on Prudent and Professional Conduct of Financial Advisers",
+  "url": "https://www.bnm.gov.my/news-publications/all-news/exposure-draft-on-prudent-and-professional-conduct-of-financial-advisers/",
+  "year": 2026
+ },
+ {
+  "attachments": [
+   {
+    "ext": "pdf",
+    "filename": "pd_caf_internal-ratings-based-approach-for-credit-risk_dec2026.pdf",
+    "label": "Policy Document on Capital Adequacy Framework (Internal Ratings-Based Approach for Credit Risk)",
+    "url": "https://www.bnm.gov.my/media/i52pkatm/pd_caf_internal-ratings-based-approach-for-credit-risk_dec2026.pdf"
+   },
+   {
+    "ext": "pdf",
+    "filename": "faqs_caf_internal-ratings-based-approach-for-credit-risk_dec2026.pdf",
+    "label": "Frequently Asked Questions on Capital Adequacy Framework (Internal Ratings-Based Approach for Credit Risk)",
+    "url": "https://www.bnm.gov.my/media/ixohak0h/faqs_caf_internal-ratings-based-approach-for-credit-risk_dec2026.pdf"
+   },
+   {
+    "ext": "pdf",
+    "filename": "pd_caf_capital_components_dec2026.pdf",
+    "label": "Policy Document on Capital Adequacy Framework (Capital Components)",
+    "url": "https://www.bnm.gov.my/media/1gvpnpyj/pd_caf_capital_components_dec2026.pdf"
+   },
+   {
+    "ext": "pdf",
+    "filename": "pd-cafib-capital-components-dec2026.pdf",
+    "label": "Policy Document on Capital Adequacy Framework for Islamic Banks (Capital Components)",
+    "url": "https://www.bnm.gov.my/media/drrd3mix/pd-cafib-capital-components-dec2026.pdf"
+   }
+  ],
+  "body_hash": "ed32d4d6f04c6ba98a4b86a8e209b791e1428cfbfd51e1cee34038e0766baf2b",
+  "body_text": "Bank Negara Malaysia (BNM) today issued the Capital Adequacy Framework (Internal Ratings-Based Approach for Credit Risk), which implements the Basel III reforms for credit risk for financial institutions using the Internal Ratings-Based (IRB) approach.\nIn conjunction with this, BNM also issued the revised Capital Adequacy Framework (Capital Components) and Capital Adequacy Framework for Islamic Banks (Capital Components) to align the regulatory capital framework with the Basel III reforms, particularly the implementation of the output floor.\nThe enhancements to the IRB framework for credit risk are aimed at strengthening the reliability, consistency and comparability of risk-weighted asset calculations while preserving an appropriate degree of risk sensitivity.\nThe new requirements will take effect on 1 April 2028, taking into account the time required for financial institutions to undertake the necessary system enhancements and implementation preparations. To facilitate an orderly transition, the output floor will be phased in over a seven-year period, allowing financial institutions to progressively adjust to the new requirements while preserving the intended prudential objectives of the Basel III reforms.\nIssuance Date:\n1 December 2026\nIssuing Department:\nJabatan Dasar Kewangan Pruden\nDocuments:\nPolicy Document on Capital Adequacy Framework (Internal Ratings-Based Approach for Credit Risk)\nFrequently Asked Questions on Capital Adequacy Framework (Internal Ratings-Based Approach for Credit Risk)\nPolicy Document on Capital Adequacy Framework (Capital Components)\nPolicy Document on Capital Adequacy Framework for Islamic Banks (Capital Components)",
+  "category": "notice",
+  "content_hash": "859dd3db9973ad38ae7ef0e18a63bdd049d8847e4393e6bff5ec4ae2629b7ba6",
+  "fetch_error": null,
+  "fetch_status": "ok",
+  "first_seen_at": "2026-12-07T16:07:48+00:00",
+  "id": "policy-document-on-capital-adequacy-framework-internal-ratings-based-approach-for-credit-risk",
+  "last_changed_at": "2026-12-07T16:07:48+00:00",
+  "last_checked_at": "2026-12-07T16:07:51+00:00",
+  "link_url": "https://www.bnm.gov.my/news-publications/all-news/policy-document-on-capital-adequacy-framework-internal-ratings-based-approach-for-credit-risk/",
+  "listed": true,
+  "published_date": "2026-12-01",
+  "release_date": null,
+  "site_category": "Public Notices",
+  "title": "Policy Document on Capital Adequacy Framework (Internal Ratings-Based Approach for Credit Risk)",
+  "url": "https://www.bnm.gov.my/news-publications/all-news/policy-document-on-capital-adequacy-framework-internal-ratings-based-approach-for-credit-risk/",
+  "year": 2026
+ },
+ {
+  "attachments": [
+   {
+    "ext": "pdf",
+    "filename": "discussion-paper-on-regulatory-approach-to-malaysian-ringgit-denominated-stablecoins.pdf",
+    "label": "Discussion Paper on Regulatory Approach to Malaysian Ringgit-denominated Stablecoins",
+    "url": "https://www.bnm.gov.my/media/wzeeyod1/discussion-paper-on-regulatory-approach-to-malaysian-ringgit-denominated-stablecoins.pdf"
+   }
+  ],
+  "body_hash": "c00f3671f1e917e4736e4ff73443ee658b724049c40d0d5450cec147a768506c",
+  "body_text": "This discussion paper sets out Bank Negara Malaysia's (BNM) proposed regulatory approach for Malaysian ringgit-denominated (MYR) stablecoins in the Malaysian financial sector. As part of BNM's broader efforts to futureproof the domestic payment ecosystem, BNM is exploring the role of MYR stablecoins alongside other emerging forms of digital money, including tokenised deposits and central bank digital currency. To achieve this, BNM is working together with the industry to co-create an appropriate framework for the safe and sustainable development of MYR stablecoins in Malaysia.\nThis discussion paper aims to gather feedback from relevant public and private-sector stakeholders that will inform BNM's regulatory and market development approach for MYR stablecoins, including potential use cases, appropriate safeguards, operational considerations, Shariah-related considerations, and selected issues related to foreign currency-denominated stablecoins.\nBNM welcomes written feedback on the key themes outlined in this discussion paper, including suggestions on matters that may warrant further consideration. To facilitate an effective review, feedback should be supported by a clear rationale, relevant evidence, and/or illustrative examples.\nAll feedback must be submitted via email to\n[email protected]\n, latest by 14 March 2027.\nIssuing Department\nPayment Policy Department\nDate of issuance\n1 December 2026\nDocument\nDiscussion Paper on Regulatory Approach to Malaysian Ringgit-denominated Stablecoins",
+  "category": "notice",
+  "content_hash": "e5be3872561e15aaf63a1e9c7301777876a5857a505a644edcbf79591e22d8a1",
+  "fetch_error": null,
+  "fetch_status": "ok",
+  "first_seen_at": "2026-12-07T16:07:48+00:00",
+  "id": "discussion-paper-on-regulatory-approach-to-malaysian-ringgit-denominated-stablecoins",
+  "last_changed_at": "2026-12-07T16:07:48+00:00",
+  "last_checked_at": "2026-12-07T16:07:50+00:00",
+  "link_url": "https://www.bnm.gov.my/news-publications/all-news/discussion-paper-on-regulatory-approach-to-malaysian-ringgit-denominated-stablecoins/",
+  "listed": true,
+  "published_date": "2026-12-01",
+  "release_date": null,
+  "site_category": "Public Notices",
+  "title": "Discussion Paper on Regulatory Approach to Malaysian Ringgit-denominated Stablecoins",
+  "url": "https://www.bnm.gov.my/news-publications/all-news/discussion-paper-on-regulatory-approach-to-malaysian-ringgit-denominated-stablecoins/",
+  "year": 2026
+ },
+ {
+  "attachments": [],
+  "body_hash": "ec666b209d4e4e2d232e401ad3199c18d65db3f5f25d7ef0159f5a7e4a8fc3b5",
+  "body_text": "Bank Negara Malaysia (BNM) is pleased to introduce our refreshed digital platforms.\nOur redesigned\ncorporate website (\nwww.bnm.gov.my\n)\nfeatures improved navigation, enhanced search capabilities and richer content to help users find information quickly and efficiently.\nWe are also excited to introduce\nBNM Open Data (\ndata.bnm.gov.my\n)\n, a dedicated platform for Malaysia's monetary, financial and economic statistics. The platform enables users to easily discover, access and explore a wide range of statistical data through a user-friendly interface.\nThese enhancements make it easier for the public to access information, and reflect BNM's ongoing commitment to improving transparency, accessibility and user experience through digital innovation.\nWe invite you to explore the new platforms.\nBNM Open Data\nThe platform offers over 200 datasets together with a range of enhanced data discovery and analytical features, including:\nNational Summary Data Page\nproviding Malaysia's key economic and financial indicators under the IMF's Special Data Dissemination Standard (SDDS)\nInteractive Dashboards for data exploration and visualisation\nData Catalogue with dataset previews, metadata, download options and ready-to-use code examples\nChart Builder for creating customised charts using BNM and other official Malaysian statistics\nEconometrician tools for regression, time series and seasonal adjustment analysis directly in the browser\nOpen API (Version 2) providing programmatic access to the complete statistical catalogue through a modern and consistent interface\nBNM Open Data features data and statistics previously available under\nRates and Statistics\non the BNM website which include:\nExchange Rates\nMYOR and MYOR-i\nKijang Emas Prices\nMonthly Highlights and Statistics\ncontaining monetary, financial market, banking, insurance and takaful, payments, public finance and external sector statistics\nScheduled data releases e.g.\nDetailed disclosure of international reserves\nand\nBNM Statement of Assets and Liabilities\nAll data in statistical tables previously available on the BNM website remain accessible through the BNM Data website, with each publication now linked to corresponding datasets and dashboards. During the three-month transition period, selected data products will continue to be made available in their existing Excel format while users transition to the platform's CSV, Parquet and API-based services. The Monthly Highlights and Statistics (MHS) and Payment Statistics will no longer be published in their existing Excel table formats from February 2027.\nFor developers and data users, the upgraded Open API (Version 2) at\nhttps://api.bnm.gov.my/v2/\nprovides expanded dataset coverage and enhanced query capabilities. Version 1 will continue to be supported during the transition period to facilitate migration.\nIntroducing the refreshed BNM website. The BNM website now features a refreshed design and improved navigation to help you access information, publications and services more easily. Explore the refreshed website today at https://t.co/jwxDTlIQUg. https://t.co/nPLIq5zKhI\n— Bank Negara Malaysia (@BNM_official)\nNovember 28, 2026",
+  "category": "notice",
+  "content_hash": "c1c1cd6e253309bce69757734a54ba34f8ff46d4ac6d9d0842244c7eb3421d82",
+  "fetch_error": null,
+  "fetch_status": "ok",
+  "first_seen_at": "2026-12-07T16:07:48+00:00",
+  "id": "introducing-the-new-bnm-website-and-bnm-open-data-site",
+  "last_changed_at": "2026-12-07T16:07:48+00:00",
+  "last_checked_at": "2026-12-07T16:07:52+00:00",
+  "link_url": "https://www.bnm.gov.my/news-publications/all-news/introducing-the-new-bnm-website-and-bnm-open-data-site/",
+  "listed": true,
+  "published_date": "2026-11-27",
+  "release_date": null,
+  "site_category": "Public Notices",
+  "title": "Introducing the New BNM Website and BNM Open Data Site",
+  "url": "https://www.bnm.gov.my/news-publications/all-news/introducing-the-new-bnm-website-and-bnm-open-data-site/",
+  "year": 2026
+ },
+ {
+  "attachments": [
+   {
+    "ext": "pdf",
     "filename": "ed_Product+Risk_1126.pdf",
     "label": "Exposure Draft on Product Governance and Risk Management",
     "url": "https://www.bnm.gov.my/documents/20124/938039/ed_Product+Risk_1126.pdf"

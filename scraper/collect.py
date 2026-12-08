@@ -1,33 +1,25 @@
 #!/usr/bin/env python3
-"""Collector for Bank Negara Malaysia (BNM) Public Notices.
+"""Collector for Bank Negara Malaysia (BNM) announcements.
 
-Source pattern (verified):  https://www.bnm.gov.my/notices-announcements/-/tag/notices-{YEAR}
-Each year page is a single, non-paginated table of  date | title | article URL.
-Article pages hold the body in <div class="journal-content-article"> and
-attachments as links under /documents/...
-
-A second source covers Monetary Policy Statements (OPR decisions): one table at
-https://www.bnm.gov.my/monetary-stability/opr-decisions, each row linking to a statement article
-at /-/monetary-policy-statement-DDMMYYYY. These records carry category "mps", opr_change and opr_level.
+Sources (see README "Scope"). Since BNM's Nov 2026 relaunch, public notices, press releases and speeches come
+from one paged list, https://www.bnm.gov.my/news-publications/all-news/ (25 rows a page, newest first); each row
+links to /news-publications/all-news/<slug>/. Financial Markets Committee statements come from their own list.
+The Monetary Policy Statement, policy-document and FEP sources are retired (their pages are gone; see RETIRED).
 
 Output (all under ./data, committed to git):
-  notices/{year}.json   full records incl. body_text
-  mps/{year}.json       Monetary Policy Statements, same record shape
-  policy/{year}.json    policy documents, exposure drafts, discussion papers (PDF links, no article page)
-  press/{year}.json     press releases          speeches/{year}.json   speeches
-  fmc/{year}.json       Financial Markets Committee statements
-  fep/{year}.json       foreign exchange policy announcements
-  index.json            same records without body_text (fast list/search)
+  notices/ press/ speeches/ fmc/ {year}.json   full records incl. body_text and attachments
+  mps/ policy/ fep/ {year}.json                retired sources, kept as stored
+  index.json            every record without body_text (fast list/search)
   changes.jsonl         append-only event log (notice.created / notice.updated / ...)
-  coverage.json         per-year counts + failures, for reconciliation
+  coverage.json         per-source and per-year counts
+  health.json           can every source be read? what is failing, since when (scraper.alert reads this)
 
 Usage:
-  python -m scraper.collect                      # incremental: this + last year
-  python -m scraper.collect --full               # backfill 2009 -> current year
-  python -m scraper.collect --years 2015-2018    # specific range
-  python -m scraper.collect --recheck-days 45    # re-fetch recent articles to detect edits
+  python -m scraper.collect                      # newest pages of the list; adds what is new
+  python -m scraper.collect --recheck-days 45    # also re-fetch recent articles to detect edits
+  python -m scraper.collect --full               # read the whole list (about 180 pages) and count its rows
+  python -m scraper.collect --sources notice,fmc # only some sources
   python -m scraper.collect --listing-only       # discovery only, no article fetch
-  python -m scraper.collect --sources mps,policy # only some sources (default: all)
 """
 from __future__ import annotations
 
@@ -39,9 +31,10 @@ import os
 import re
 import sys
 import time
+from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from urllib.parse import urldefrag, urljoin
+from urllib.parse import urldefrag, urljoin, urlparse
 
 from http.cookiejar import DefaultCookiePolicy
 
@@ -51,19 +44,21 @@ from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
 BASE = "https://www.bnm.gov.my"
-YEAR_URL = BASE + "/notices-announcements/-/tag/notices-{year}"
-OPR_URL = BASE + "/monetary-stability/opr-decisions"
-PRESS_URL = BASE + "/press-release-{year}"
-SPEECH_URL = BASE + "/speeches-interviews/-/tag/speeches{year}"
 FMC_URL = BASE + "/committees/fmc/statements"
-FEP_URL = BASE + "/fep/announcements"
-POLICY_PAGES = {  # sector -> page with the "Date | Title | Type" table of policy documents
-    "banking": BASE + "/standardsandguidelines",
-    "insurance-takaful": BASE + "/insurance-takaful",
-    "payment-systems": BASE + "/payment-systems",
+# BNM relaunched its website on 27 Nov 2026. Public notices, press releases and speeches now share one
+# paged list (25 rows a page, newest first); the address of an article is /news-publications/all-news/<slug>/.
+ALLNEWS_URL = BASE + "/news-publications/all-news/"
+ALLNEWS_PATH = "/news-publications/all-news/"
+SITE_CATEGORY = {"public notices": "notice", "press release": "press", "press releases": "press",
+                 "speeches": "speech", "speech": "speech"}
+ALLNEWS_MAX_PAGES = 15  # a normal run reads a few pages; --full reads them all
+RETIRED = {  # source -> why it is no longer collected on its own (data already stored is kept)
+    "mps": "BNM removed the OPR decisions table in its Nov 2026 relaunch; new Monetary Policy "
+           "Statements are published as press releases and are collected with them.",
+    "policy": "BNM merged the policy-document tables into Standards & Guidelines; new policy documents, "
+              "exposure drafts and discussion papers are published as public notices and are collected with them.",
+    "fep": "BNM removed the foreign exchange policy announcements page in its Nov 2026 relaunch.",
 }
-FIRST_YEAR_PRESS = FIRST_YEAR_SPEECH = 2009  # earlier years exist (press from 1998); raise coverage with --years
-FIRST_YEAR = 2009
 ROOT = Path(__file__).resolve().parent.parent
 DATA = Path(os.environ.get("BNM_DATA_DIR", ROOT / "data"))
 UA = os.environ.get(
@@ -114,8 +109,10 @@ def _clean(s: str) -> str:
 
 
 def notice_id(url: str) -> str:
-    """Stable id: the slug after /-/ for BNM articles, else a short hash of the URL."""
-    m = re.match(re.escape(BASE) + r"/-/([^?#]+)", url)
+    """Stable id: the slug of a BNM article (/-/slug, or the last segment of a new-style address), else a
+    short hash of the URL."""
+    m = re.match(re.escape(BASE) + r"/-/([^?#]+)", url) or re.match(
+        re.escape(BASE) + r"/(?:news-publications/all-news|our-roles/[a-z0-9/-]+?)/([a-z0-9][^/?#]*)/?$", url)
     if m:
         slug = m.group(1).strip("/")
         if re.fullmatch(r"[A-Za-z0-9._~-]+", slug):  # URL-safe slug only
@@ -138,13 +135,14 @@ def parse_listing(html: str, year: int) -> list[dict]:
         except ValueError:
             continue
         links = [(a.get_text(strip=True), urldefrag(urljoin(BASE, a["href"]))[0])
-                 for a in tds[1].find_all("a", href=True)]
+                 for a in tr.find_all("a", href=True)]
         if not links:
             continue
-        label = next((t for t, _ in links if t), _clean(tds[1].get_text()))
+        cell = _clean(tds[1].get_text())
+        label = cell or next((t for t, _ in links if t), "")
         link_url = next((u for t, u in links if t), links[0][1])
         # canonical = the BNM article page if present, else whatever the row links to
-        url = next((u for _, u in links if u.startswith(BASE + "/-/")), link_url)
+        url = next((u for _, u in links if u.startswith((BASE + "/-/", BASE + "/our-roles/"))), link_url)
         if url in seen:
             continue
         seen.add(url)
@@ -155,97 +153,67 @@ def parse_listing(html: str, year: int) -> list[dict]:
     return items
 
 
-def mps_title(d: date, change: str, level: str) -> str:
-    when = f"{d.day} {d:%b %Y}"
-    try:
-        delta = float(change)
-    except ValueError:
-        return f"Monetary Policy Statement, {when}"
-    if delta == 0:
-        move = f"OPR unchanged at {level}%"
-    else:
-        move = f"OPR {'raised' if delta > 0 else 'cut'} by {abs(round(delta * 100))} bps to {level}%"
-    return f"Monetary Policy Statement, {when}: {move}"
 
 
-def parse_opr_listing(html: str) -> list[dict]:
-    """Rows of the OPR Decisions table: date | change in OPR | new OPR level | link to the statement."""
+def parse_allnews_listing(html: str) -> list[dict]:
+    """Rows of BNM's All News list: date | category | title, each row a link to the article."""
     soup = BeautifulSoup(html, "lxml")
     items, seen = [], set()
-    for tr in soup.select("tr"):
-        tds = tr.find_all("td")
-        if len(tds) < 4:
+    for a in soup.find_all("a", href=True):
+        href = a["href"].split("#")[0]
+        m = re.fullmatch(re.escape(ALLNEWS_PATH) + r"([^/?]+)/?", href)
+        if not m or href in seen:
+            continue
+        texts = [_clean(x.get_text()) for x in a.find_all("span") if _clean(x.get_text())]
+        if len(texts) < 3:
             continue
         try:
-            d = datetime.strptime(_clean(tds[0].get_text()), "%d %b %Y").date()
+            d = datetime.strptime(texts[0], "%d %b %Y").date()
         except ValueError:
             continue
-        a = tds[3].find("a", href=True)
-        if a is None:
-            continue
-        url = urldefrag(urljoin(BASE, a["href"]))[0]
-        if url in seen:
-            continue
-        seen.add(url)
-        change, level = _clean(tds[1].get_text()), _clean(tds[2].get_text())
+        seen.add(href)
+        rest = texts[1:]                      # the category pill appears twice (mobile and desktop layouts)
+        title = max(rest, key=len)
+        site_cat = next((t for t in rest if t != title), rest[0])
+        url = BASE + href if href.endswith("/") else BASE + href + "/"
         items.append({
-            "id": notice_id(url), "url": url, "link_url": url,
-            "title": mps_title(d, change, level), "published_date": d.isoformat(), "year": d.year,
-            "category": "mps", "opr_change": change, "opr_level": level,
+            "id": m.group(1), "url": url, "link_url": url,
+            "title": title,
+            "published_date": d.isoformat(), "year": d.year,
+            "site_category": site_cat, "category": SITE_CATEGORY.get(site_cat.lower(), "notice"),
         })
     return items
 
 
-_DOC_RE = re.compile(r"(/documents/\d+/\d+/[^/?#]+?\.[A-Za-z0-9]+)")
-_DATE_RE = re.compile(r"\d{1,2} [A-Za-z]{3} \d{4}")
+def allnews_last_page(html: str) -> int:
+    pages = [int(n) for n in re.findall(r"pageNumber=(\d+)", html)]
+    return max(pages) if pages else 1
 
 
-def _attachment(href: str, label: str) -> dict:
-    path = href.split("?")[0]
-    m = _DOC_RE.search(path)
-    name = m.group(1).rsplit("/", 1)[-1] if m else path.rstrip("/").rsplit("/", 1)[-1]
-    ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
-    return {"url": href, "label": _clean(label), "filename": name, "ext": ext}
-
-
-def parse_policy_listing(html: str, sector: str) -> list[dict]:
-    """Rows of a sector's policy table: date | title (one or more PDF links) | type | year.
-    Rows link straight to documents, so each record's attachments come from the row itself."""
+def parse_article_v2(html: str) -> dict | None:
+    """An article on the relaunched site: <h1> title, body in div.prose, files linked under /media/."""
     soup = BeautifulSoup(html, "lxml")
-    table = next((t for t in soup.find_all("table")
-                  if t.find("th") and {"Date", "Type"} <= {_clean(c.get_text()) for c in t.find("tr").find_all(["th", "td"])}),
-                 None)
-    if table is None:
-        return []
-    items = []
-    for tr in table.find_all("tr")[1:]:
-        tds = tr.find_all("td")
-        if len(tds) < 3:
+    main = soup.find("main")
+    h1 = main.find("h1") if main else None
+    if main is None or h1 is None:
+        return None
+    prose = max(main.select("div.prose"), key=lambda d: len(d.get_text()), default=None)
+    attachments, seen = [], set()
+    for a in main.find_all("a", href=True):
+        href = urldefrag(urljoin(BASE, a["href"]))[0]
+        path = href.split("?")[0]
+        ext = path.rsplit(".", 1)[-1].lower() if "." in path.rsplit("/", 1)[-1] else ""
+        if href in seen or not (ext in ATTACH_EXT or "/media/" in path or "/documents/" in path):
             continue
-        m = _DATE_RE.findall(tds[0].get_text(" "))
-        try:
-            d = datetime.strptime(m[-1], "%d %b %Y").date()
-        except (IndexError, ValueError):
-            continue
-        links, seen = [], set()
-        for a in tr.find_all("a", href=True):
-            u = urljoin(BASE, a["href"]).split("#")[0]
-            if u not in seen:
-                seen.add(u)
-                links.append((_clean(a.get_text()), u))
-        if not links:
-            continue
-        label, url = next(((t, u) for t, u in links if t), links[0])
-        found = _DOC_RE.search(url.split("?")[0])
-        key = (found.group(1) if found else url.split("?")[0].rstrip("/")).lower()
-        items.append({
-            "id": "policy-" + hashlib.sha1(key.encode()).hexdigest()[:12],
-            "url": url, "link_url": url, "title": label or _clean(tds[1].get_text()),
-            "published_date": d.isoformat(), "year": d.year, "category": "policy",
-            "policy_type": _clean(tds[2].get_text()), "sectors": [sector],
-            "attachments": [_attachment(u, t) for t, u in links],
-        })
-    return items
+        seen.add(href)
+        attachments.append({"url": href, "label": _clean(a.get_text()),
+                            "filename": path.rsplit("/", 1)[-1], "ext": ext})
+    text = ""
+    if prose is not None:
+        for t in prose.select("script, style"):
+            t.decompose()
+        text = "\n".join(ln for ln in (_clean(x) for x in prose.get_text("\n").splitlines()) if ln)
+    return {"page_title": _clean(h1.get_text()), "release_date": None, "body_text": text, "attachments": attachments}
 
 
 def parse_article(html: str) -> dict | None:
@@ -310,10 +278,13 @@ def now_iso() -> str:
 
 
 # -------------------------------------------------------------------------- core
+ARTICLE_PREFIXES = (BASE + "/-/", BASE + ALLNEWS_PATH, BASE + "/our-roles/")
+
+
 def fetch_article(client: Client, rec: dict) -> None:
     """Fill body/attachments/hashes on rec in place; record failure instead of raising."""
     rec["last_checked_at"] = now_iso()
-    if not rec["url"].startswith(BASE + "/-/"):
+    if not rec["url"].startswith(ARTICLE_PREFIXES):
         # row links straight to a PDF / external site / other BNM page: nothing to scrape
         rec.update(fetch_status="not_an_article", fetch_error=None)
         rec.setdefault("body_text", "")
@@ -336,7 +307,7 @@ def fetch_article(client: Client, rec: dict) -> None:
             return
         if r.status_code != 200:
             raise RuntimeError(f"HTTP {r.status_code}")
-        parsed = parse_article(r.text)
+        parsed = parse_article(r.text) if rec["url"].startswith(BASE + "/-/") else parse_article_v2(r.text)
         if parsed is None:
             raise RuntimeError("article container not found")
     except Exception as e:  # noqa: BLE001 - record and move on
@@ -354,112 +325,25 @@ def is_historical(published: str) -> bool:
     return date.fromisoformat(published) < date.today() - timedelta(days=HISTORICAL_AFTER_DAYS)
 
 
-def process_year(client: Client, year: int, args, events: list[dict]) -> dict:
-    stats = {"year": year, "listed": 0, "stored": 0, "ok": 0, "errors": 0, "not_an_article": 0, "not_found": 0,
-             "created": 0, "updated": 0, "removed": 0, "listing_error": None}
-    path = DATA / "notices" / f"{year}.json"
-    existing = {r["id"]: r for r in read_json(path, [])}
-
-    try:
-        resp = client.get(YEAR_URL.format(year=year))
-        if resp.status_code == 404:
-            raise RuntimeError("HTTP 404 (no page for this year yet)")
-        if resp.status_code != 200:
-            raise RuntimeError(f"HTTP {resp.status_code}")
-        listing = parse_listing(resp.text, year)
-        if not listing:
-            raise RuntimeError("listing parsed to 0 rows (layout change?)")
-    except Exception as e:  # noqa: BLE001
-        log.error("year %s listing failed: %s", year, e)
-        stats["listing_error"] = str(e)
-        stats["stored"] = len(existing)
-        return stats  # keep existing data untouched
-
-    stats["listed"] = len(listing)
-    ts = now_iso()
-    recheck_cutoff = date.today() - timedelta(days=args.recheck_days)
-    listed_ids = set()
-
-    for item in listing[: args.limit or None]:
-        listed_ids.add(item["id"])
-        rec = existing.get(item["id"])
-        if rec is None:
-            rec = {**item, "first_seen_at": ts, "last_changed_at": ts, "listed": True}
-            if not args.listing_only:
-                fetch_article(client, rec)
-            existing[rec["id"]] = rec
-            stats["created"] += 1
-            events.append(_event("notice.created", rec, ts))
-            for a in rec.get("attachments", []):
-                events.append(_event("attachment.created", rec, ts, attachment=a["url"]))
-            continue
-
-        changed = False
-        rec["listed"] = True
-        for k in ("title", "published_date", "link_url"):
-            if rec.get(k) != item[k]:
-                rec[k], changed = item[k], True
-        rec["year"] = item["year"]
-
-        due = (not args.listing_only and (
-            rec.get("fetch_status") in ("error", None)
-            or args.recheck_all
-            or date.fromisoformat(rec["published_date"]) >= recheck_cutoff))
-        if due:
-            before_atts = {a["url"] for a in rec.get("attachments", [])}
-            before_hash, before_status = rec.get("content_hash"), rec.get("fetch_status")
-            fetch_article(client, rec)
-            if rec["fetch_status"] != "error" and before_status != "error" and rec.get("content_hash") != before_hash:
-                changed = True
-                after_atts = {a["url"] for a in rec["attachments"]}
-                for u in sorted(after_atts - before_atts):
-                    events.append(_event("attachment.created", rec, ts, attachment=u))
-                for u in sorted(before_atts - after_atts):
-                    events.append(_event("attachment.removed", rec, ts, attachment=u))
-        if changed:
-            rec["last_changed_at"] = ts
-            stats["updated"] += 1
-            events.append(_event("notice.updated", rec, ts))
-
-    # notices that disappeared from the listing
-    if not args.limit:
-        for nid, rec in existing.items():
-            if nid not in listed_ids and rec.get("listed", True):
-                rec["listed"], rec["last_changed_at"] = False, ts
-                stats["removed"] += 1
-                events.append(_event("notice.removed", rec, ts))
-
-    records = sorted(existing.values(), key=lambda r: (r["published_date"], r["id"]), reverse=True)
-    write_json(path, records)
-    stats["stored"] = len(records)
-    stats["ok"] = sum(r.get("fetch_status") == "ok" for r in records)
-    stats["errors"] = sum(r.get("fetch_status") == "error" for r in records)
-    stats["not_an_article"] = sum(r.get("fetch_status") == "not_an_article" for r in records)
-    stats["not_found"] = sum(r.get("fetch_status") == "not_found" for r in records)
-    return stats
-
-
 # Sources other than the per-year Public Notices listing share one engine. A source says where its
 # listing pages are and how to parse them; the engine does create / edit / removal bookkeeping, writes
 # data/<dir>/{year}.json and emits the same events as notices.
-CATEGORY_ORDER = ["mps", "policy", "fmc", "fep", "speech", "press"]   # also the dedupe priority after "notice"
 DATA_DIRS = {"notice": "notices", "mps": "mps", "policy": "policy", "fmc": "fmc", "fep": "fep",
              "speech": "speeches", "press": "press"}
 
 
-def source_years(args, first: int) -> list[int]:
-    this_year = date.today().year
-    if args.years:
-        return parse_years(args.years)
-    if args.full:
-        return list(range(first, this_year + 1))
-    return [this_year - 1, this_year] if date.today().month <= 2 else [this_year]
+def _path(u: str) -> str:
+    return urlparse(u).path.rstrip("/") or "/"
 
 
 def _get_ok(client: Client, url: str) -> str:
+    """Fetch a listing page. A page that redirects elsewhere counts as a failure: that is exactly how
+    BNM's Nov 2026 relaunch broke us (old list addresses started landing on different pages)."""
     resp = client.get(url)
     if resp.status_code != 200:
-        raise RuntimeError(f"HTTP {resp.status_code} {url[-50:]}")
+        raise RuntimeError(f"HTTP {resp.status_code} {url[-60:]}")
+    if _path(resp.url) != _path(url):
+        raise RuntimeError(f"moved: {_path(url)} now lands on {_path(resp.url)}")
     return resp.text
 
 
@@ -469,75 +353,170 @@ def _tag(items: list[dict], category: str) -> list[dict]:
     return items
 
 
-def listing_single(url: str, parser, category: str):
+def listing_single(url: str, parser, category: str, keep=None):
+    """One page that lists everything. `keep` drops rows we already hold, but only AFTER the check that the
+    page itself still has rows: "nothing new" is normal, "nothing on the page" means the layout changed."""
     def run(client, args):
         items = _tag(parser(_get_ok(client, url)), category)
         if not items:
             raise RuntimeError("listing parsed to 0 rows (layout change?)")
+        client.raw_listed = {**getattr(client, "raw_listed", {}), category: len(items)}
+        if keep:
+            items = keep(items)
         if args.years:
             wanted = set(parse_years(args.years))
             items = [i for i in items if i["year"] in wanted]
-        return items, None
+        # rows dropped by `keep` are held under another address, so absence says nothing about them:
+        # an empty `covered` set means "judge no stored item as removed"
+        return items, (set() if keep else None)
     return run
 
 
-def listing_years(url_fmt: str, first: int, category: str):
-    def run(client, args):
-        items, covered, errors = [], set(), []
-        for y in source_years(args, first):
-            try:
-                # a year with no tag page falls back to the all-years list, so keep only rows of year y
-                rows = [i for i in parse_listing(_get_ok(client, url_fmt.format(year=y)), y) if i["year"] == y]
-            except Exception as e:  # noqa: BLE001
-                errors.append(f"{y}: {e}")
-                log.warning("%s %s listing failed: %s", category, y, e)
-                continue
-            items += _tag(rows, category)
-            covered.add(y)
-        if not covered:
-            raise RuntimeError("; ".join(errors) or "no years fetched")
-        return items, covered
-    return run
+FIRST_DATE = "2009-01-01"  # our data starts here; BNM's list goes back to 1996
+ALLNEWS_OVERLAP_DAYS = 3  # re-look this far behind the newest stored item; matching drops what we already hold
 
 
-def listing_policy(client, args):
-    merged: dict[str, dict] = {}
-    for sector, url in POLICY_PAGES.items():
-        rows = parse_policy_listing(_get_ok(client, url), sector)
-        if not rows:
-            raise RuntimeError(f"policy table for {sector} parsed to 0 rows (layout change?)")
-        for it in rows:
-            if it["id"] in merged:
-                merged[it["id"]]["sectors"] = sorted(set(merged[it["id"]]["sectors"] + it["sectors"]))
-            else:
-                merged[it["id"]] = it
-    items = list(merged.values())
+def norm_title(t: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", (t or "").lower())
+
+
+_FILLER = {"a", "an", "the", "of", "and", "or", "for", "to", "in", "on", "at", "by", "with", "from", "as", "is", "are"}
+
+
+def speech_event(title: str) -> set[str] | None:
+    """The part of a speech title after "at": BNM reworded speech titles in the relaunch ("Governor's Keynote
+    Address at the 103rd Reunion Dinner" is now "Keynote Address by Governor Dato' Sri ... at the 103rd Reunion
+    Dinner"), but the event stays the same. None when the title has no event part."""
+    _, sep, event = (title or "").lower().replace("\u2019", "'").partition(" at ")
+    words = {w for w in re.findall(r"[a-z0-9]+", event) if w not in _FILLER and len(w) > 1}
+    return words if sep and len(words) >= 2 else None
+
+
+def speaker_role(title: str) -> str | None:
+    """"deputy governor" / "assistant governor" / "governor" if the title names one before the event, else None."""
+    head = (title or "").lower().replace("\u2019", "'").partition(" at ")[0]
+    for role in ("deputy governor", "assistant governor", "governor"):
+        if role in head:
+            return role
+    return None
+
+
+def same_item(row: dict, title: str, category: str) -> bool:
+    """Is this row of the new list an item we already hold (title and category of the stored one given)?
+    Exact title, ignoring punctuation and case. Speeches are also compared by event, because their titles
+    were reworded. Anything looser is deliberately NOT done: items in a series ("Imposition of Administrative
+    Monetary Penalty on A" / "... on B") share most words, and dropping one as a copy would lose a real notice."""
+    if norm_title(row["title"]) == norm_title(title):
+        return True
+    if row["category"] == "speech" and category == "speech":
+        a, b = speech_event(row["title"]), speech_event(title)
+        same_event = bool(a and b and (a == b or (len(a & b) >= 3 and len(a & b) / len(a | b) >= 0.6)))
+        # two speakers at one event on one day are two speeches: only call it the same item when both
+        # titles name the same, known BNM role
+        role = speaker_role(row["title"])
+        return same_event and role is not None and role == speaker_role(title)
+    return False
+
+
+def stored_ids() -> set[str]:
+    return {r["id"] for r in read_json(DATA / "index.json", [])}
+
+
+def stored_lookup() -> tuple[set[str], dict[str, list[tuple[str, str]]], str | None]:
+    """From data/index.json: the addresses we store, the (title, category) of items stored under an OLD address
+    by date, and the newest stored date. Matching on date and title is how we avoid storing an item twice now
+    that BNM gave every article a new address."""
+    idx = read_json(DATA / "index.json", [])
+    old: dict[str, list[tuple[str, str]]] = defaultdict(list)
+    for r in idx:
+        if not r["url"].startswith(BASE + ALLNEWS_PATH):
+            old[r["published_date"]].append((r["title"], r.get("category", "notice")))
+    return {r["url"] for r in idx}, old, max((r["published_date"] for r in idx), default=None)
+
+
+def _near(d: str) -> list[str]:
+    day = date.fromisoformat(d)
+    return [(day + timedelta(days=n)).isoformat() for n in (-1, 0, 1)]
+
+
+def held(row: dict, old: dict[str, list[tuple[str, str]]]) -> bool:
+    """Do we hold this row under an old address? Allows a one-day difference: the new list dates some items a
+    day earlier than the old pages did (22 vs 23 Oct 2026, 15 vs 16 Oct 2015)."""
+    return any(same_item(row, t, c) for d in _near(row["published_date"]) for t, c in old.get(d, ()))
+
+
+def drop_stored_duplicates(items: list[dict]) -> list[dict]:
+    urls, old, _ = stored_lookup()
+    return [i for i in items if i["url"] in urls or not held(i, old)]
+
+
+def allnews_rows(client: Client, args) -> list[dict]:
+    """Read the All News list (all three categories, newest first) once per run and keep the rows worth
+    processing: new ones, plus ones already stored under their new address (so edits are still noticed).
+    Rows we hold under an old address are skipped; rows older than the cutoff are only counted."""
+    if getattr(client, "_allnews", None) is not None:
+        return client._allnews
+    urls, old, newest = stored_lookup()
+    ids = stored_ids()
+    cutoff = date.fromisoformat(newest) - timedelta(days=ALLNEWS_OVERLAP_DAYS) if newest else date.min
+    cutoff = min(cutoff, date.today() - timedelta(days=args.recheck_days))
     if args.years:
-        wanted = set(parse_years(args.years))
-        items = [i for i in items if i["year"] in wanted]
-    return items, None
+        cutoff = date(min(parse_years(args.years)), 1, 1)
+    kept, stats = [], {"rows": 0, "matched_old": 0, "unmatched_old": 0, "gap_filled": 0, "pages": 0,
+                       "unknown_categories": set()}
+    totals: dict[str, int] = defaultdict(int)
+    page, last = 1, None
+    while True:
+        html = _get_ok(client, ALLNEWS_URL if page == 1 else f"{ALLNEWS_URL}?pageNumber={page}")
+        rows = parse_allnews_listing(html)
+        if not rows:
+            if page == 1:
+                raise RuntimeError("All News list parsed to 0 rows (layout change?)")
+            break
+        stats["pages"] += 1
+        last = last or allnews_last_page(html)
+        for r in rows:
+            stats["rows"] += 1
+            totals[r["category"]] += 1
+            if r["id"] in ids and r["url"] not in urls:   # an old item already has this id: keep them apart
+                r["id"] = f"{r['id']}-{hashlib.sha1(r['url'].encode()).hexdigest()[:6]}"
+            if r["site_category"].lower() not in SITE_CATEGORY:
+                stats["unknown_categories"].add(r["site_category"])
+            if r["url"] in urls:
+                if r["published_date"] >= cutoff.isoformat():
+                    kept.append(r)
+            elif held(r, old):
+                stats["matched_old"] += 1
+            elif r["published_date"] >= cutoff.isoformat():
+                kept.append(r)
+            elif args.full and r["published_date"] >= FIRST_DATE and not any(old.get(d) for d in _near(r["published_date"])):
+                kept.append(r)            # nothing of ours on that day or either side: a real gap
+                stats["gap_filled"] += 1
+            else:
+                stats["unmatched_old"] += 1
+        reached_cutoff = min(r["published_date"] for r in rows) < cutoff.isoformat()
+        if page >= (last if args.full else ALLNEWS_MAX_PAGES) or (reached_cutoff and not args.full):
+            break
+        page += 1
+    client._allnews, client.allnews_stats, client.allnews_totals = kept, stats, totals
+    log.info("all-news: %s rows over %s pages, %s kept (%s filling gaps), %s matched old, %s older and unmatched",
+             stats["rows"], stats["pages"], len(kept), stats["gap_filled"], stats["matched_old"], stats["unmatched_old"])
+    return kept
+
+
+def listing_allnews(category: str):
+    def run(client, args):
+        return [dict(r) for r in allnews_rows(client, args) if r["category"] == category], set()
+    return run
 
 
 SOURCES = {
-    "mps": listing_single(OPR_URL, parse_opr_listing, "mps"),
-    "policy": listing_policy,
-    "fmc": listing_single(FMC_URL, lambda h: parse_listing(h, 0), "fmc"),
-    "fep": listing_single(FEP_URL, lambda h: parse_listing(h, 0), "fep"),
-    "speech": listing_years(SPEECH_URL, FIRST_YEAR_SPEECH, "speech"),
-    "press": listing_years(PRESS_URL, FIRST_YEAR_PRESS, "press"),
+    "fmc": listing_single(FMC_URL, lambda h: parse_listing(h, 0), "fmc", keep=drop_stored_duplicates),
+    "notice": listing_allnews("notice"),
+    "speech": listing_allnews("speech"),
+    "press": listing_allnews("press"),
 }
-
-
-def finalize_direct(rec: dict) -> None:
-    """Rows that link straight to documents have no article page: attachments come from the listing.
-    last_checked_at only moves when the content does; otherwise every run would rewrite every record
-    and commit (and redeploy) for nothing."""
-    before = rec.get("content_hash")
-    rec.update(fetch_status="not_an_article", fetch_error=None, body_text="")
-    rec["body_hash"] = sha("")
-    rec["content_hash"] = sha(rec["body_hash"] + "|" + "|".join(sorted(a["url"] for a in rec["attachments"])))
-    if before is None or before != rec["content_hash"]:
-        rec["last_checked_at"] = now_iso()
+ALLNEWS_SOURCES = ("notice", "speech", "press")
 
 
 def load_owners() -> dict[str, str]:
@@ -551,7 +530,7 @@ def load_owners() -> dict[str, str]:
 
 
 def process_source(client: Client, args, events: list[dict], name: str, owners: dict[str, str]) -> dict:
-    """Same lifecycle as process_year (create / edit / removal) for one non-notice source."""
+    """Create / edit / removal bookkeeping for one source."""
     stats = {"listed": 0, "stored": 0, "ok": 0, "errors": 0, "not_an_article": 0, "created": 0,
              "updated": 0, "removed": 0, "listing_error": None, "partial": False}
     ddir = DATA / DATA_DIRS[name]
@@ -568,21 +547,22 @@ def process_source(client: Client, args, events: list[dict], name: str, owners: 
 
     listing = [i for i in listing if owners.get(i["id"], name) == name]   # skip docs another source already owns
     stats["listed"] = len(listing)
+    if name in getattr(client, "raw_listed", {}):   # rows on the page, before dropping ones we already hold
+        stats["listed"] = client.raw_listed[name]
+    if name in ALLNEWS_SOURCES and args.full:       # a full read of the All News list counts every row of this kind
+        stats["listed"] = getattr(client, "allnews_totals", {}).get(name, 0)
     # per-year sources list only some years unless --full: that count says nothing about the whole source
-    stats["partial"] = covered is not None and not args.full
+    stats["partial"] = name in ALLNEWS_SOURCES and not args.full
     ts = now_iso()
     recheck_cutoff = date.today() - timedelta(days=args.recheck_days)
     listed_ids = set()
 
     for item in listing[: args.limit or None]:
         listed_ids.add(item["id"])
-        direct = "attachments" in item
         rec = existing.get(item["id"])
         if rec is None:
             rec = {**item, "first_seen_at": ts, "last_changed_at": ts, "listed": True}
-            if direct:
-                finalize_direct(rec)
-            elif not args.listing_only:
+            if not args.listing_only:
                 fetch_article(client, rec)
             existing[rec["id"]] = rec
             owners[rec["id"]] = name
@@ -602,17 +582,12 @@ def process_source(client: Client, args, events: list[dict], name: str, owners: 
 
         before_atts = {a["url"] for a in rec.get("attachments", [])}
         before_hash, before_status = rec.get("content_hash"), rec.get("fetch_status")
-        if direct:
-            rec["attachments"] = item["attachments"]
-            finalize_direct(rec)
-            refreshed = True
-        else:
-            refreshed = (not args.listing_only and (
-                rec.get("fetch_status") in ("error", None)
-                or args.recheck_all
-                or date.fromisoformat(rec["published_date"]) >= recheck_cutoff))
-            if refreshed:
-                fetch_article(client, rec)
+        refreshed = (not args.listing_only and (
+            rec.get("fetch_status") in ("error", None)
+            or args.recheck_all
+            or date.fromisoformat(rec["published_date"]) >= recheck_cutoff))
+        if refreshed:
+            fetch_article(client, rec)
         if refreshed and rec["fetch_status"] != "error" and before_status != "error" \
                 and rec.get("content_hash") != before_hash:
             changed = True
@@ -681,24 +656,75 @@ def append_events(events: list[dict]) -> None:
             fh.write(json.dumps(e, ensure_ascii=False, sort_keys=True) + "\n")
 
 
-def update_coverage(all_stats: list[dict], source_stats: dict[str, dict] | None = None) -> None:
+def stored_years() -> dict[str, dict]:
+    """Per-year counts of stored public notices. `listed` is unknown now that BNM lists notices in one
+    paged feed, so it is not reported."""
+    out: dict[str, dict] = {}
+    for f in sorted((DATA / "notices").glob("*.json")):
+        rows = read_json(f, [])
+        if rows:
+            out[f.stem] = {"stored": len(rows),
+                           **{k: sum(r.get("fetch_status") == k for r in rows) for k in ("ok", "not_an_article", "not_found")},
+                           "errors": sum(r.get("fetch_status") == "error" for r in rows)}
+    return out
+
+
+def update_coverage(source_stats: dict[str, dict] | None = None) -> None:
     old = read_json(DATA / "coverage.json", {})
-    cov = {"years": dict(old.get("years", {})), "sources": dict(old.get("sources", {}))}
+    cov = {"years": stored_years(), "sources": dict(old.get("sources", {}))}
     for name, st in (source_stats or {}).items():
         entry = {k: st[k] for k in ("listed", "stored", "ok", "errors", "not_an_article", "listing_error")}
         prev = cov["sources"].get(name)
-        if st.get("partial") and prev and not st["listing_error"]:
-            entry["listed"] = prev["listed"]   # keep the last full-listing count
+        if st.get("partial") and not st["listing_error"]:
+            entry["listed"] = (prev or {}).get("listed") or None   # only a full read knows the total
         cov["sources"][name] = entry
-    for s in all_stats:
-        # state only - per-run counters (created/updated/removed) would change every run and spam commits
-        cov["years"][str(s["year"])] = {k: s[k] for k in
-            ("listed", "stored", "ok", "errors", "not_an_article", "not_found", "listing_error")}
+    for name, why in RETIRED.items():
+        stored = sum(len(read_json(f, [])) for f in (DATA / DATA_DIRS[name]).glob("*.json"))
+        cov["sources"][name] = {"retired": True, "stored": stored, "note": why}
     cov["total_stored"] = sum(y["stored"] for y in cov["years"].values())
     # timestamp only moves when numbers move, so no-op runs create no commit
     unchanged = {k: v for k, v in old.items() if k != "updated_at"} == cov
     cov["updated_at"] = old.get("updated_at") if unchanged else now_iso()
     write_json(DATA / "coverage.json", cov)
+
+
+# ------------------------------------------------------------------------------ health
+HEALTH_REFRESH_HOURS = 6  # last_ok_at moves at most this often, so quiet runs do not commit
+
+
+def update_health(source_stats: dict[str, dict], client: Client | None = None) -> dict:
+    """Write data/health.json: one status per source, the problems, and when everything last worked.
+    A source is 'failed' when its listing errored, could not be read, or moved. Nothing here fails the
+    run (it runs every 30 minutes); scraper.alert turns a persistent problem into one GitHub issue and the
+    page shows a banner, so a break is noticed within hours instead of staying green and silent."""
+    prev = read_json(DATA / "health.json", {})
+    now, sources = now_iso(), dict(prev.get("sources", {}))
+    for name, st in source_stats.items():
+        old = sources.get(name, {})
+        if st["listing_error"]:
+            sources[name] = {"status": "failed", "problem": st["listing_error"],
+                             "failing_since": old.get("failing_since") if old.get("status") == "failed" else now,
+                             "last_ok_at": old.get("last_ok_at")}
+        else:
+            fresh = old.get("status") == "ok" and old.get("last_ok_at") and (
+                datetime.fromisoformat(now) - datetime.fromisoformat(old["last_ok_at"])
+            ) < timedelta(hours=HEALTH_REFRESH_HOURS)
+            sources[name] = {"status": "ok", "problem": None, "failing_since": None,
+                             "last_ok_at": old["last_ok_at"] if fresh else now}
+    for name, why in RETIRED.items():
+        sources[name] = {"status": "retired", "note": why}
+    active = {n: e for n, e in sources.items() if e["status"] != "retired"}
+    problems = [f"{n}: {e['problem']}" for n, e in sorted(active.items()) if e["status"] == "failed"]
+    oks = [e["last_ok_at"] for e in active.values() if e.get("last_ok_at")]
+    notes = prev.get("notes", [])
+    if hasattr(client, "allnews_stats"):   # recomputed only when the All News list was read this run
+        unknown = sorted(client.allnews_stats["unknown_categories"])
+        notes = [f"All News has categories we do not know ({', '.join(unknown)}); filed as public notices."] if unknown else []
+    health = {"ok": not problems, "problems": problems, "notes": notes,
+              "last_success_at": min(oks) if len(oks) == len(active) and oks else prev.get("last_success_at"),
+              "sources": dict(sorted(sources.items()))}
+    write_json(DATA / "health.json", health)
+    return health
 
 
 def parse_years(spec: str) -> list[int]:
@@ -709,47 +735,39 @@ def parse_years(spec: str) -> list[int]:
     return sorted(set(out))
 
 
+ORDER = ["notice", "mps", "policy", "fmc", "fep", "speech", "press"]  # also the dedupe priority between sources
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--full", action="store_true", help=f"all years {FIRST_YEAR}..current")
-    ap.add_argument("--years", help="e.g. 2015-2018 or 2009,2020")
+    ap.add_argument("--full", action="store_true", help="read the whole All News list (slow) and count every row")
+    ap.add_argument("--years", help="e.g. 2015-2018 or 2009,2020: take everything on the list from that year on")
     ap.add_argument("--recheck-days", type=int, default=0,
                     help="re-fetch articles published within N days to detect edits")
     ap.add_argument("--recheck-all", action="store_true", help="re-fetch every article")
     ap.add_argument("--listing-only", action="store_true", help="discover only; skip article fetch")
     ap.add_argument("--sources", default="all",
-                    help="comma list of notice,mps,policy,fmc,fep,speech,press (default: all)")
+                    help="comma list of notice,fmc,speech,press (default: all; mps, policy and fep are retired)")
     ap.add_argument("--delay", type=float, default=0.8, help="seconds between requests")
-    ap.add_argument("--limit", type=int, default=0, help="max rows per year (testing)")
+    ap.add_argument("--limit", type=int, default=0, help="max rows per source (testing)")
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
                         format="%(asctime)s %(levelname)s %(message)s", datefmt="%H:%M:%S")
 
-    this_year = date.today().year
-    if args.years:
-        years = parse_years(args.years)
-    elif args.full:
-        years = list(range(FIRST_YEAR, this_year + 1))
-    else:
-        years = [this_year - 1, this_year] if date.today().month <= 2 else [this_year]
-
     initial_import = not (DATA / "index.json").exists()  # empty store => everything is a backfill
-    client, events, all_stats = Client(delay=args.delay), [], []
-    names = ["notice", *CATEGORY_ORDER] if args.sources == "all" else [n.strip() for n in args.sources.split(",")]
-    unknown = [n for n in names if n != "notice" and n not in SOURCES]
+    client, events = Client(delay=args.delay), []
+    names = [n for n in ORDER if n not in RETIRED] if args.sources == "all" else [n.strip() for n in args.sources.split(",")]
+    unknown = [n for n in names if n not in SOURCES and n not in RETIRED]
     if unknown:
         ap.error(f"unknown source(s): {', '.join(unknown)}")
-    for y in (years if "notice" in names else []):
-        s = process_year(client, y, args, events)
-        all_stats.append(s)
-        log.info("%s listed=%s stored=%s created=%s updated=%s errors=%s%s", y, s["listed"], s["stored"],
-                 s["created"], s["updated"], s["errors"], f" LISTING_ERROR={s['listing_error']}" if s["listing_error"] else "")
-
+    for n in names:
+        if n in RETIRED:
+            log.warning("source %s is retired and was skipped: %s", n, RETIRED[n])
+    owners = load_owners()
     source_stats: dict[str, dict] = {}
-    owners = load_owners() if any(n in SOURCES for n in names) else {}
-    for name in CATEGORY_ORDER:   # fixed order: a document in two listings is kept by the first source
-        if name in names:
+    for name in ORDER:   # fixed order: a document in two listings is kept by the first source
+        if name in names and name not in RETIRED:
             st = source_stats[name] = process_source(client, args, events, name, owners)
             log.info("%s listed=%s stored=%s created=%s updated=%s removed=%s errors=%s%s", name, st["listed"],
                      st["stored"], st["created"], st["updated"], st["removed"], st["errors"],
@@ -760,9 +778,12 @@ def main(argv=None) -> int:
             e["historical"] = True
     append_events(events)
     n = rebuild_index()
-    update_coverage(all_stats, source_stats)
-    log.info("done: %s events, %s notices in index", len(events), n)
-    return 1 if any(s["listing_error"] and s["year"] != this_year for s in all_stats) else 0
+    update_coverage(source_stats)
+    health = update_health(source_stats, client)
+    for p in health["problems"]:
+        log.error("PROBLEM %s", p)
+    log.info("done: %s events, %s notices in index, health %s", len(events), n, "ok" if health["ok"] else "PROBLEMS")
+    return 0
 
 
 if __name__ == "__main__":

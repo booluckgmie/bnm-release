@@ -31,6 +31,8 @@
   .row .m { color:var(--muted); font-size:.8125rem; margin-top:2px; }
   .detail { padding:0 14px 14px; border-top:1px solid var(--line); }
   .detail pre { white-space:pre-wrap; word-wrap:break-word; font:inherit; font-size:.9375rem; max-height:420px; overflow:auto; margin:12px 0; }
+  #banner { border:1px solid #c98a00; background:#fff6e0; color:#4a3500; border-radius:8px; padding:10px 14px; margin:0 0 14px; font-size:.9375rem; }
+  @media (prefers-color-scheme: dark) { #banner { background:#3a2e10; color:#f3dfa8; border-color:#8a6a1a; } }
   .pager { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:16px; }
   footer { margin-top:32px; color:var(--muted); font-size:.8125rem; }
 </style>
@@ -38,7 +40,8 @@
 <body>
 <main>
   <h1>BNM Notices and OPR Decisions</h1>
-  <p class="sub">Unofficial mirror of <a href="https://www.bnm.gov.my/notices-announcements">Bank Negara Malaysia public notices</a> and <a href="https://www.bnm.gov.my/monetary-stability/opr-decisions">Monetary Policy Statements</a>. <span id="updated"></span> <span id="checked"></span></p>
+  <p class="sub">Unofficial mirror of <a href="https://www.bnm.gov.my/news-publications/all-news/">Bank Negara Malaysia public notices</a> and <a href="https://www.bnm.gov.my/our-roles/monetary-stability/overnight-policy-rate/">Monetary Policy Statements</a>. <span id="updated"></span> <span id="checked"></span></p>
+  <div id="banner" role="status" hidden></div>
 
   <form id="f">
     <div class="wide"><label for="q">Search</label><input id="q" type="search" placeholder="e.g. Shariah, e-money, penalty" autocomplete="off"></div>
@@ -149,10 +152,22 @@ function ago(iso) {
   if (m < 2880) return Math.round(m / 60) + " h ago";
   return Math.round(m / 1440) + " days ago";
 }
-fetch("https://api.github.com/repos/booluckgmie/bnm-release/actions/workflows/update.yml/runs?status=success&per_page=1")
-  .then(r => r.ok ? r.json() : Promise.reject())
-  .then(d => { const run = d.workflow_runs && d.workflow_runs[0]; if (run) $("checked").textContent = "Last checked BNM " + ago(run.updated_at) + "."; })
-  .catch(() => {});
+// Is the collector still reading BNM? Warn when a source is failing or nothing has worked for 36 hours.
+fetch("/health").then(r => r.ok ? r.json() : Promise.reject()).then(h => {
+  const c = h.collector; if (!c) return;
+  const hours = c.last_success_at ? (Date.now() - Date.parse(c.last_success_at)) / 3600000 : null;
+  const banner = $("banner");
+  if (c.problems && c.problems.length) {
+    banner.textContent = "Some BNM pages cannot be read right now (" + c.problems.map(p => p.split(":")[0]).join(", ") +
+      "), so the newest items may be missing here. Check bnm.gov.my for anything recent.";
+    banner.hidden = false;
+  } else if (hours !== null && hours > 36) {
+    banner.textContent = "Data may be out of date: the last full check that worked was " + ago(c.last_success_at) + ".";
+    banner.hidden = false;
+  } else if (hours !== null) {
+    $("checked").textContent = "Sources last confirmed working " + ago(c.last_success_at) + ".";
+  }
+}).catch(() => {});
 load();
 </script>
 </body>

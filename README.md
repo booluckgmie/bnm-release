@@ -1,12 +1,13 @@
 # BNM Public Notices API (unofficial)
 
-Mirrors the announcements and publications of Bank Negara Malaysia into versioned JSON, and serves them as a
-read-only JSON API with a simple search page: public notices, OPR decisions (Monetary Policy Statements), policy
-documents, press releases, speeches, Financial Markets Committee statements and foreign exchange policy announcements.
+Mirrors the announcements and publications of Bank Negara Malaysia (public notices, press releases, speeches,
+Financial Markets Committee statements, and earlier OPR decisions and policy documents) into versioned JSON, and
+serves them as a read-only JSON API with a simple search page.
 
 - **Live site:** <https://bnm-release.vercel.app> (search page at `/`, API docs at `/docs`)
-- **Dataset:** 3,536 documents (about 22 MB) committed in `data/`: 811 public notices, 142 Monetary Policy Statements,
-  212 policy documents, 1,664 press releases, 619 speeches, 71 FMC statements and 17 FEP announcements
+- **Dataset:** 3,564 documents (about 22 MB) committed in `data/`: 823 public notices, 1,667 press releases,
+  630 speeches, 71 FMC statements, and, from before BNM's Nov 2026 website relaunch, 142 Monetary Policy Statements,
+  214 policy documents and 17 foreign exchange policy announcements
 - **Not affiliated with BNM.** Always confirm against the source `url` on each record.
 
 ```
@@ -23,7 +24,9 @@ every data commit redeploys the site. Git history doubles as an audit trail of w
 
 | Path | Purpose |
 |---|---|
-| `scraper/collect.py` | Collector: scrapes BNM, diffs against stored data, writes `data/` and the event log |
+| `scraper/collect.py` | Collector: scrapes BNM, diffs against stored data, writes `data/`, the event log and `data/health.json` |
+| `scraper/alert.py` | Opens, updates and closes the one GitHub issue that reports a broken source |
+| `tests/` | Unit tests; `tests/fixtures` are real pages saved from the relaunched BNM site |
 | `api/index.py` | FastAPI app (the Vercel function). Never scrapes; reads `data/` only |
 | `web/index.html` | Search page served at `/` |
 | `data/` | The dataset (see below). Committed on purpose: it is the product |
@@ -42,11 +45,11 @@ every data commit redeploys the site. Git history doubles as an audit trail of w
 | `data/press/`, `data/speeches/`, `data/fmc/`, `data/fep/` | press releases, speeches, FMC statements, FEP announcements: same shape as notices |
 | `data/index.json` | every source without `body_text` (used for list/search); each row has a `category` |
 | `data/changes.jsonl` | append-only events: `notice.created/updated/removed`, `attachment.created/removed` |
-| `data/coverage.json` | per-year listed vs stored, fetch failures — use to reconcile |
+| `data/coverage.json` | per-source and per-year counts of what is stored, plus listing failures |
+| `data/health.json` | whether every source can be read, what is failing and since when, and the last time all worked |
 
 Events from the initial backfill (and any notice older than 14 days when first seen) carry
-`"historical": true`, so you can suppress them from live alerts. The log currently holds 1,522
-historical events and no live ones.
+`"historical": true`, so you can suppress them from live alerts.
 
 ## Search page
 
@@ -72,26 +75,34 @@ stale-while-revalidate=3600`, so the CDN may serve data up to ~15 minutes old.
 
 ## Scope
 
-Seven BNM sources are collected. Each document has a `category`, and `/notices?category=...` or the page's Type filter
-selects one:
+BNM relaunched its website on 27 Nov 2026. Public notices, press releases and speeches now share one paged list,
+[All News](https://www.bnm.gov.my/news-publications/all-news/), and every article has a new address under
+`/news-publications/all-news/<slug>/`. Each document has a `category`, and `/notices?category=...` or the page's
+Type filter selects one:
 
-| `category` | Source on bnm.gov.my | Years | Notes |
+| `category` | Where it comes from now | Stored | Notes |
 |---|---|---|---|
-| `notice` | [Public Notices](https://www.bnm.gov.my/notices-announcements) (`notices-{year}`) | 2009– | the original source |
-| `mps` | [OPR Decisions](https://www.bnm.gov.my/monetary-stability/opr-decisions) | 2004– | one row per MPC decision; `opr_change`, `opr_level` |
-| `policy` | `/standardsandguidelines`, `/insurance-takaful`, `/payment-systems` | 2000– | policy documents, exposure drafts, discussion papers; rows link straight to PDFs, so only titles and types are searchable, not the PDF text. A document listed under several sectors is stored once with all its `sectors` |
-| `press` | `/press-release-{year}` | 2009– | includes recurring items such as international reserves disclosures |
-| `speech` | `/speeches-interviews/-/tag/speeches{year}` | 2009– | |
-| `fmc` | `/committees/fmc/statements` | 2016– | Financial Markets Committee |
-| `fep` | `/fep/announcements` | 2016– | foreign exchange policy |
+| `notice` | All News, category *Public Notices* | 2009– | new policy documents, exposure drafts and discussion papers are public notices here |
+| `press` | All News, category *Press Release* | 2009– | includes the Monetary Policy Statement press release and recurring reserves disclosures |
+| `speech` | All News, category *Speeches* | 2009– | |
+| `fmc` | [Statements by the FMC](https://www.bnm.gov.my/committees/fmc/statements) | 2016– | Financial Markets Committee |
+| `mps` | retired | 2004–2026 | BNM removed the OPR decisions table. Stored statements stay; new ones arrive as press releases (the next MPC meeting is 21 Jan 2027) |
+| `policy` | retired | 2000–2026 | BNM merged the policy tables into Standards & Guidelines. Stored documents stay; new ones arrive as public notices |
+| `fep` | retired | 2016–2026 | BNM removed the foreign exchange policy announcements page. Stored items stay |
 
-A document that appears in two listings (many press releases are also public notices) is kept once, under the first
-source in this order: notice, mps, policy, fmc, fep, speech, press.
+Items stored before the relaunch keep their old `/-/slug` address and id. A row on the new list is skipped when we
+already hold an item with the same date and title, so nothing is stored twice; anything else newer than three days
+before our newest item is added.
 
-Not collected: the Financial Consumer Alert List, procurement notices, the events calendar, the fortnightly Statement
-of Assets & Liabilities, Malay-language pages (`/ms/`), and publication PDFs (Quarterly Bulletin and similar).
-Press releases and speeches exist on the site from 1998 and 2005; the collector starts at 2009 (`--years 1998-2008 --sources press`
-fetches earlier ones).
+Limits of the new site, and what that means here:
+- The list shows 25 items a page, so a normal run reads only the first few pages. `--full` (weekly) reads all of them
+  to count the rows; it does not re-import older items that do not match a stored title, because that would risk duplicates.
+- The monthly `deep` run now re-reads articles on the recent part of the list only. Articles stored before the
+  relaunch are no longer re-read to look for edits, because the pages that listed them are gone.
+- Policy documents lost their sector labels (banking, insurance and takaful, payment systems).
+- Still not collected: the Financial Consumer Alert List, procurement notices, the events calendar, the Statement of
+  Assets & Liabilities, Malay-language pages (`/ms/`), publication PDFs, and the statistics now on
+  [BNM Open Data](https://data.bnm.gov.my/) (a separate source worth adding; it has an API at `api.bnm.gov.my/v2/`).
 
 ## Update schedule
 
@@ -100,14 +111,14 @@ something changed, and each commit redeploys the site.
 
 | Frequency | When | What it does |
 |---|---|---|
-| Every 30 min | `*/30 * * * *` | Discover new notices (current year; plus last year in Jan/Feb) |
-| Daily | 20:00 UTC (04:00 MYT) | Re-check notices from the last 45 days for edits |
-| Weekly | Sundays 21:00 UTC | Reconcile every year's listing (catches backdated additions) |
-| Monthly | 1st, 22:00 UTC | Re-fetch every article of every source to detect edits (about 4,000 pages, an hour or two; the job limit is 4 hours, and runs queue behind it) |
+| Every 30 min | `*/30 * * * *` | Read the newest pages of All News and the FMC list; add what is new |
+| Daily | 20:00 UTC (04:00 MYT) | Re-check items from the last 45 days for edits |
+| Weekly | Sundays 21:00 UTC | Read the whole All News list (about 180 pages) and count its rows |
+| Monthly | 1st, 22:00 UTC | Re-fetch the recent articles of every source to detect edits |
 
 A new BNM notice should appear within a few hours at worst; the schedule asks for every 30 minutes, but GitHub
-throttles scheduled runs (we have seen 2 to 6 hours between runs on a free repo). The search page shows when the
-collector last ran successfully, so a quiet day is distinguishable from a stuck pipeline. GitHub treats scheduled
+throttles scheduled runs (we have seen 2 to 6 hours between runs on a free repo). The search page shows when every
+source was last confirmed working, and warns when one is failing, so a quiet day is distinguishable from a stuck pipeline. GitHub treats scheduled
 runs as best-effort, so they can start late or be skipped under load. If the push is rejected, the workflow retries up to 4 times. You can also run it by hand:
 Actions → *update-notices* → *Run workflow* with `mode` = `discover | recheck | reconcile | deep | backfill`.
 
@@ -120,8 +131,8 @@ uvicorn api.index:app --reload            # http://127.0.0.1:8000  (docs at /doc
 ```
 
 Other collector modes: `--years 2015-2018`, `--recheck-days 45`, `--recheck-all`, `--listing-only`, and
-`--sources mps,policy` to run only some sources (`notice,mps,policy,fmc,fep,speech,press`). A full backfill of every
-source is about 4,000 pages and takes an hour or more.
+`--sources notice,fmc` to run only some sources (`notice`, `fmc`, `speech`, `press`; `mps`, `policy` and `fep` are retired).
+`--years 2025` takes everything on the list from that year on, which can add duplicates of older items, so use it on a copy first.
 
 ## Deploy
 
@@ -148,6 +159,23 @@ reached the app as `/api/index` and returned 404 or the home page. Direct reques
 | Search page | Tested in a headless browser locally (search, expand a notice, no console errors); not re-checked on production |
 | GitHub Action (`update.yml`) | **Not yet run.** First run needs *Read and write* workflow permissions; use `mode: reconcile` |
 | Scheduled runs | Not yet observed; check the Actions tab after the first day |
+
+## When BNM changes its website again
+
+This broke once already: after the relaunch every run stayed green while collecting nothing, for about a week. So
+the collector now treats "I could not read this" as a problem instead of quietly storing nothing:
+
+- **Each source is checked every run.** A listing that errors, returns no rows, or *redirects somewhere else* (the
+  old notices address now lands on All News) is recorded in `data/health.json` with when it started failing.
+  "Nothing new" is normal and is not a problem; "nothing on the page" is.
+- **One GitHub issue, not an email every 30 minutes.** After each run `python -m scraper.alert` opens one issue
+  ("Collector health: BNM data is not updating") when something breaks, comments if the problems change, and closes it
+  when everything works again. It needs the `issues: write` permission, which the workflow has.
+- **The page says so.** `/health` includes the collector's problems and the last time every source worked. The page
+  shows a warning banner when a source is failing, or when nothing has worked for 36 hours.
+- **Subscribe to BNM's email alerts** (footer of bnm.gov.my). BNM announced this relaunch on 27 Nov 2026, and that
+  notice is the earliest warning you will get.
+- Tests run against real pages saved from the new site (`tests/fixtures`): `python -m unittest discover -s tests -t .`
 
 ## Verified gotchas about bnm.gov.my (Cloudflare)
 
