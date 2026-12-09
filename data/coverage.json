@@ -23,8 +23,8 @@
    "listed": 764,
    "listing_error": null,
    "not_an_article": 3,
-   "ok": 819,
-   "stored": 823
+   "ok": 820,
+   "stored": 824
   },
   "policy": {
    "note": "BNM merged the policy-document tables into Standards & Guidelines; new policy documents, exposure drafts and discussion papers are published as public notices and are collected with them.",
@@ -48,8 +48,8 @@
    "stored": 633
   }
  },
- "total_stored": 823,
- "updated_at": "2026-12-09T04:27:07+00:00",
+ "total_stored": 824,
+ "updated_at": "2026-12-09T15:12:04+00:00",
  "years": {
   "2009": {
    "errors": 0,
@@ -174,8 +174,8 @@
    "errors": 0,
    "not_an_article": 0,
    "not_found": 0,
-   "ok": 55,
-   "stored": 55
+   "ok": 56,
+   "stored": 56
   }
  }
 }

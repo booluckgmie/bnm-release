@@ -31,6 +31,34 @@
   "attachments": [
    {
     "ext": "pdf",
+    "filename": "ed-ditd-dec26.pdf",
+    "label": "Exposure Draft on Digital Insurance and Takaful Distribution by Approved Persons",
+    "url": "https://www.bnm.gov.my/media/43acs4ob/ed-ditd-dec26.pdf"
+   }
+  ],
+  "body_hash": "cdf23e05a885898455c2e7cddc0e03c02d669f61896f86f35489540a2f5511d5",
+  "body_text": "This Exposure Draft sets out Bank Negara Malaysia’s (BNM) proposed business conduct and technology requirements for approved persons carrying on business through digital platform. The increasing adoption of digital technologies has transformed the distribution of insurance and takaful products, enabling greater consumer access, more seamless customer journeys and the emergence of innovative business models. However, digital distribution may also give rise to new risks relating to business conduct, operational resilience and cybersecurity incidents and misuse or unauthorised disclosure of customer information, which may adversely affect financial consumers and undermine public confidence.\nIssuance Date\n7 December 2026\nIssuing Department\nConsumer and Market Conduct\nApplicability\nFSA\nIFSA\nDocument\nExposure Draft on Digital Insurance and Takaful Distribution by Approved Persons",
+  "category": "notice",
+  "content_hash": "c47c0147e5d6beaa4371d5c5769722d82abc1ce006ea3297b0dc1040a3199500",
+  "fetch_error": null,
+  "fetch_status": "ok",
+  "first_seen_at": "2026-12-09T15:12:01+00:00",
+  "id": "exposure-draft-on-digital-insurance-and-takaful-distribution-by-approved-persons",
+  "last_changed_at": "2026-12-09T15:12:01+00:00",
+  "last_checked_at": "2026-12-09T15:12:01+00:00",
+  "link_url": "https://www.bnm.gov.my/news-publications/all-news/exposure-draft-on-digital-insurance-and-takaful-distribution-by-approved-persons/",
+  "listed": true,
+  "published_date": "2026-12-07",
+  "release_date": null,
+  "site_category": "Public Notices",
+  "title": "Exposure Draft on Digital Insurance and Takaful Distribution by Approved Persons",
+  "url": "https://www.bnm.gov.my/news-publications/all-news/exposure-draft-on-digital-insurance-and-takaful-distribution-by-approved-persons/",
+  "year": 2026
+ },
+ {
+  "attachments": [
+   {
+    "ext": "pdf",
     "filename": "pd_caf_internal-ratings-based-approach-for-credit-risk_dec2026.pdf",
     "label": "Policy Document on Capital Adequacy Framework (Internal Ratings-Based Approach for Credit Risk)",
     "url": "https://www.bnm.gov.my/media/i52pkatm/pd_caf_internal-ratings-based-approach-for-credit-risk_dec2026.pdf"
