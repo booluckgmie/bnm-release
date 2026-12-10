@@ -20,10 +20,10 @@
   },
   "notice": {
    "errors": 0,
-   "listed": 764,
-   "listing_error": null,
-   "not_an_article": 3,
-   "ok": 820,
+   "listed": 0,
+   "listing_error": "moved: /news-publications/all-news now lands on /news",
+   "not_an_article": 0,
+   "ok": 0,
    "stored": 824
   },
   "policy": {
@@ -33,23 +33,23 @@
   },
   "press": {
    "errors": 0,
-   "listed": 2487,
-   "listing_error": null,
+   "listed": 0,
+   "listing_error": "moved: /news-publications/all-news now lands on /news",
    "not_an_article": 0,
-   "ok": 1668,
+   "ok": 0,
    "stored": 1668
   },
   "speech": {
    "errors": 0,
-   "listed": 746,
-   "listing_error": null,
+   "listed": 0,
+   "listing_error": "moved: /news-publications/all-news now lands on /news",
    "not_an_article": 0,
-   "ok": 633,
+   "ok": 0,
    "stored": 633
   }
  },
  "total_stored": 824,
- "updated_at": "2026-12-09T15:12:04+00:00",
+ "updated_at": "2026-12-10T21:44:05+00:00",
  "years": {
   "2009": {
    "errors": 0,
