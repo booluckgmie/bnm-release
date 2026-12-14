@@ -3,9 +3,10 @@
  "notes": [],
  "ok": false,
  "problems": [
-  "notice: moved: /news-publications/all-news now lands on /news",
-  "press: moved: /news-publications/all-news now lands on /news",
-  "speech: moved: /news-publications/all-news now lands on /news"
+  "fmc: HTTP 403 https://www.bnm.gov.my/committees/fmc/statements",
+  "notice: HTTP 403 https://www.bnm.gov.my/news-publications/all-news/",
+  "press: HTTP 403 https://www.bnm.gov.my/news-publications/all-news/",
+  "speech: HTTP 403 https://www.bnm.gov.my/news-publications/all-news/"
  ],
  "sources": {
   "fep": {
@@ -13,10 +14,10 @@
    "status": "retired"
   },
   "fmc": {
-   "failing_since": null,
+   "failing_since": "2026-12-14T12:54:20+00:00",
    "last_ok_at": "2026-12-14T08:49:16+00:00",
-   "problem": null,
-   "status": "ok"
+   "problem": "HTTP 403 https://www.bnm.gov.my/committees/fmc/statements",
+   "status": "failed"
   },
   "mps": {
    "note": "BNM removed the OPR decisions table in its Nov 2026 relaunch; new Monetary Policy Statements are published as press releases and are collected with them.",
@@ -25,7 +26,7 @@
   "notice": {
    "failing_since": "2026-12-10T21:44:05+00:00",
    "last_ok_at": "2026-12-10T05:51:36+00:00",
-   "problem": "moved: /news-publications/all-news now lands on /news",
+   "problem": "HTTP 403 https://www.bnm.gov.my/news-publications/all-news/",
    "status": "failed"
   },
   "policy": {
@@ -35,13 +36,13 @@
   "press": {
    "failing_since": "2026-12-10T21:44:05+00:00",
    "last_ok_at": "2026-12-10T05:51:36+00:00",
-   "problem": "moved: /news-publications/all-news now lands on /news",
+   "problem": "HTTP 403 https://www.bnm.gov.my/news-publications/all-news/",
    "status": "failed"
   },
   "speech": {
    "failing_since": "2026-12-10T21:44:05+00:00",
    "last_ok_at": "2026-12-10T05:51:36+00:00",
-   "problem": "moved: /news-publications/all-news now lands on /news",
+   "problem": "HTTP 403 https://www.bnm.gov.my/news-publications/all-news/",
    "status": "failed"
   }
  }

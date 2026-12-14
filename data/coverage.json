@@ -7,10 +7,10 @@
   },
   "fmc": {
    "errors": 0,
-   "listed": 25,
-   "listing_error": null,
+   "listed": 0,
+   "listing_error": "HTTP 403 https://www.bnm.gov.my/committees/fmc/statements",
    "not_an_article": 0,
-   "ok": 71,
+   "ok": 0,
    "stored": 71
   },
   "mps": {
@@ -21,7 +21,7 @@
   "notice": {
    "errors": 0,
    "listed": 0,
-   "listing_error": "moved: /news-publications/all-news now lands on /news",
+   "listing_error": "HTTP 403 https://www.bnm.gov.my/news-publications/all-news/",
    "not_an_article": 0,
    "ok": 0,
    "stored": 824
@@ -34,7 +34,7 @@
   "press": {
    "errors": 0,
    "listed": 0,
-   "listing_error": "moved: /news-publications/all-news now lands on /news",
+   "listing_error": "HTTP 403 https://www.bnm.gov.my/news-publications/all-news/",
    "not_an_article": 0,
    "ok": 0,
    "stored": 1668
@@ -42,14 +42,14 @@
   "speech": {
    "errors": 0,
    "listed": 0,
-   "listing_error": "moved: /news-publications/all-news now lands on /news",
+   "listing_error": "HTTP 403 https://www.bnm.gov.my/news-publications/all-news/",
    "not_an_article": 0,
    "ok": 0,
    "stored": 633
   }
  },
  "total_stored": 824,
- "updated_at": "2026-12-10T21:44:05+00:00",
+ "updated_at": "2026-12-14T12:54:20+00:00",
  "years": {
   "2009": {
    "errors": 0,
