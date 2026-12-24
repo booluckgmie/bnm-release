@@ -4,9 +4,9 @@
  "ok": false,
  "problems": [
   "fmc: HTTP 403 https://www.bnm.gov.my/committees/fmc/statements",
-  "notice: HTTP 403 https://www.bnm.gov.my/news-publications/all-news/",
-  "press: HTTP 403 https://www.bnm.gov.my/news-publications/all-news/",
-  "speech: HTTP 403 https://www.bnm.gov.my/news-publications/all-news/"
+  "notice: HTTP 403 https://www.bnm.gov.my/news/",
+  "press: HTTP 403 https://www.bnm.gov.my/news/",
+  "speech: HTTP 403 https://www.bnm.gov.my/news/"
  ],
  "sources": {
   "fep": {
@@ -26,7 +26,7 @@
   "notice": {
    "failing_since": "2026-12-10T21:44:05+00:00",
    "last_ok_at": "2026-12-10T05:51:36+00:00",
-   "problem": "HTTP 403 https://www.bnm.gov.my/news-publications/all-news/",
+   "problem": "HTTP 403 https://www.bnm.gov.my/news/",
    "status": "failed"
   },
   "policy": {
@@ -36,13 +36,13 @@
   "press": {
    "failing_since": "2026-12-10T21:44:05+00:00",
    "last_ok_at": "2026-12-10T05:51:36+00:00",
-   "problem": "HTTP 403 https://www.bnm.gov.my/news-publications/all-news/",
+   "problem": "HTTP 403 https://www.bnm.gov.my/news/",
    "status": "failed"
   },
   "speech": {
    "failing_since": "2026-12-10T21:44:05+00:00",
    "last_ok_at": "2026-12-10T05:51:36+00:00",
-   "problem": "HTTP 403 https://www.bnm.gov.my/news-publications/all-news/",
+   "problem": "HTTP 403 https://www.bnm.gov.my/news/",
    "status": "failed"
   }
  }

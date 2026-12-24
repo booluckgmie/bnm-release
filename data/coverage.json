@@ -21,10 +21,10 @@
   "notice": {
    "errors": 0,
    "listed": 0,
-   "listing_error": "HTTP 403 https://www.bnm.gov.my/news-publications/all-news/",
+   "listing_error": "HTTP 403 https://www.bnm.gov.my/news/",
    "not_an_article": 0,
    "ok": 0,
-   "stored": 824
+   "stored": 827
   },
   "policy": {
    "note": "BNM merged the policy-document tables into Standards & Guidelines; new policy documents, exposure drafts and discussion papers are published as public notices and are collected with them.",
@@ -34,22 +34,22 @@
   "press": {
    "errors": 0,
    "listed": 0,
-   "listing_error": "HTTP 403 https://www.bnm.gov.my/news-publications/all-news/",
+   "listing_error": "HTTP 403 https://www.bnm.gov.my/news/",
    "not_an_article": 0,
    "ok": 0,
-   "stored": 1668
+   "stored": 1670
   },
   "speech": {
    "errors": 0,
    "listed": 0,
-   "listing_error": "HTTP 403 https://www.bnm.gov.my/news-publications/all-news/",
+   "listing_error": "HTTP 403 https://www.bnm.gov.my/news/",
    "not_an_article": 0,
    "ok": 0,
    "stored": 633
   }
  },
  "total_stored": 827,
- "updated_at": "2026-12-24T04:39:18+00:00",
+ "updated_at": "2026-12-24T11:56:33+00:00",
  "years": {
   "2009": {
    "errors": 0,
