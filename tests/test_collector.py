@@ -144,6 +144,18 @@ class Listing(unittest.TestCase):
         kept = collect.allnews_rows(FakeClient(self.page), args())
         self.assertEqual({r["id"] for r in kept}, {r["id"] for r in self.rows if r["published_date"] >= "2026-11-22"})
 
+    def test_rows_stored_under_the_old_list_path_are_the_same_article(self):
+        """Dec 2026: the list moved to /news/ and the slug stayed. An article stored under the old path must not
+        come back as a new item with a suffixed id."""
+        legacy = [dict(r) for r in self.rows]
+        self.assertTrue(all("/news-publications/all-news/" in r["url"] for r in legacy))
+        self.store(legacy)
+        moved = self.page.replace("/news-publications/all-news/", "/news/")
+        kept = collect.allnews_rows(FakeClient(moved), args(recheck_days=3650))
+        self.assertEqual({r["id"] for r in kept}, {r["id"] for r in legacy})   # same ids, no hash suffix
+        self.assertTrue(all(r["url"].startswith("https://www.bnm.gov.my/news/") for r in kept))
+        self.assertEqual(collect.canon(legacy[0]["url"]), legacy[0]["url"].replace("/news-publications/all-news/", "/news/"))
+
     def test_rows_stored_under_an_old_address_are_not_stored_twice(self):
         target = self.rows[0]
         self.store([{"url": "https://www.bnm.gov.my/-/old-slug", "title": target["title"].upper() + " .",

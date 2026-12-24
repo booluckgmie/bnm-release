@@ -424,6 +424,12 @@ def stored_ids() -> set[str]:
     return {r["id"] for r in read_json(DATA / "index.json", [])}
 
 
+def canon(url: str) -> str:
+    """The current address of an article: the list moved from /news-publications/all-news/ to /news/ in Dec
+    2026 and the slug stayed, so a stored old-path address and the new row are the same article."""
+    return BASE + ALLNEWS_PATH + url[len(BASE + LEGACY_ALLNEWS_PATH):] if url.startswith(BASE + LEGACY_ALLNEWS_PATH) else url
+
+
 def stored_lookup() -> tuple[set[str], dict[str, list[tuple[str, str]]], str | None]:
     """From data/index.json: the addresses we store, the (title, category) of items stored under an OLD address
     by date, and the newest stored date. Matching on date and title is how we avoid storing an item twice now
@@ -433,7 +439,7 @@ def stored_lookup() -> tuple[set[str], dict[str, list[tuple[str, str]]], str | N
     for r in idx:
         if not r["url"].startswith((BASE + ALLNEWS_PATH, BASE + LEGACY_ALLNEWS_PATH)):
             old[r["published_date"]].append((r["title"], r.get("category", "notice")))
-    return {r["url"] for r in idx}, old, max((r["published_date"] for r in idx), default=None)
+    return {canon(r["url"]) for r in idx}, old, max((r["published_date"] for r in idx), default=None)
 
 
 def _near(d: str) -> list[str]:
@@ -480,11 +486,12 @@ def allnews_rows(client: Client, args) -> list[dict]:
         for r in rows:
             stats["rows"] += 1
             totals[r["category"]] += 1
-            if r["id"] in ids and r["url"] not in urls:   # an old item already has this id: keep them apart
+            seen_url = canon(r["url"]) in urls
+            if r["id"] in ids and not seen_url:   # an old item already has this id: keep them apart
                 r["id"] = f"{r['id']}-{hashlib.sha1(r['url'].encode()).hexdigest()[:6]}"
             if r["site_category"].lower() not in SITE_CATEGORY:
                 stats["unknown_categories"].add(r["site_category"])
-            if r["url"] in urls:
+            if seen_url:
                 if r["published_date"] >= cutoff.isoformat():
                     kept.append(r)
             elif held(r, old):
@@ -576,6 +583,8 @@ def process_source(client: Client, args, events: list[dict], name: str, owners: 
 
         changed = False
         rec["listed"] = True
+        if canon(rec["url"]) == item["url"]:   # stored under the old list path: move it to the current address
+            rec["url"] = item["url"]
         for k, v in item.items():
             if k in ("id", "url", "attachments"):
                 continue

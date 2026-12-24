@@ -48,8 +48,8 @@
    "stored": 633
   }
  },
- "total_stored": 824,
- "updated_at": "2026-12-14T12:54:20+00:00",
+ "total_stored": 827,
+ "updated_at": "2026-12-24T04:39:18+00:00",
  "years": {
   "2009": {
    "errors": 0,
@@ -175,7 +175,7 @@
    "not_an_article": 0,
    "not_found": 0,
    "ok": 56,
-   "stored": 56
+   "stored": 59
   }
  }
 }
