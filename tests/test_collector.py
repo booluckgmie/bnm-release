@@ -204,6 +204,22 @@ class Listing(unittest.TestCase):
                    + [{"url": "https://www.bnm.gov.my/-/x", "title": "x", "published_date": "2099-01-01"}])
         collect.allnews_rows(FakeClient(self.page), args())  # must not raise
 
+    def test_news_list_after_the_dec_2026_move(self):
+        """BNM moved the list to /news/ (25 rows a page, 177 pages); the slug, and so the id, is unchanged."""
+        html = fixture("news_list_v3.html")
+        rows = collect.parse_allnews_listing(html)
+        self.assertEqual(len(rows), 25)
+        self.assertEqual(collect.allnews_last_page(html), 177)
+        first = rows[0]
+        self.assertEqual(first["published_date"], "2026-12-22")
+        self.assertEqual(first["category"], "notice")
+        self.assertTrue(first["url"].startswith("https://www.bnm.gov.my/news/"))
+        self.assertEqual(first["id"], first["url"].rstrip("/").rsplit("/", 1)[1])
+        self.assertEqual({r["category"] for r in rows}, {"notice", "press", "speech"})
+        self.assertEqual(collect.notice_id(first["url"]), first["id"])
+        legacy = first["url"].replace("/news/", "/news-publications/all-news/")
+        self.assertEqual(collect.notice_id(legacy), first["id"])
+
     def test_an_empty_page_is_a_failure(self):
         with self.assertRaisesRegex(RuntimeError, "0 rows"):
             collect.allnews_rows(FakeClient("<html><body><main>Welcome</main></body></html>"), args())

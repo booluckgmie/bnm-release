@@ -2,8 +2,8 @@
 """Collector for Bank Negara Malaysia (BNM) announcements.
 
 Sources (see README "Scope"). Since BNM's Nov 2026 relaunch, public notices, press releases and speeches come
-from one paged list, https://www.bnm.gov.my/news-publications/all-news/ (25 rows a page, newest first); each row
-links to /news-publications/all-news/<slug>/. Financial Markets Committee statements come from their own list.
+from one paged list, https://www.bnm.gov.my/news/ (25 rows a page, newest first); each row
+links to /news/<slug>/. Financial Markets Committee statements come from their own list.
 The Monetary Policy Statement, policy-document and FEP sources are retired (their pages are gone; see RETIRED).
 
 Output (all under ./data, committed to git):
@@ -46,9 +46,11 @@ from urllib3.util.retry import Retry
 BASE = "https://www.bnm.gov.my"
 FMC_URL = BASE + "/committees/fmc/statements"
 # BNM relaunched its website on 27 Nov 2026. Public notices, press releases and speeches now share one
-# paged list (25 rows a page, newest first); the address of an article is /news-publications/all-news/<slug>/.
-ALLNEWS_URL = BASE + "/news-publications/all-news/"
-ALLNEWS_PATH = "/news-publications/all-news/"
+# paged list (25 rows a page, newest first); the address of an article is /news/<slug>/ (it was /news-publications/all-news/<slug>/
+# until mid-Dec 2026; the slug is unchanged, so ids stay stable).
+ALLNEWS_URL = BASE + "/news/"
+ALLNEWS_PATH = "/news/"
+LEGACY_ALLNEWS_PATH = "/news-publications/all-news/"
 SITE_CATEGORY = {"public notices": "notice", "press release": "press", "press releases": "press",
                  "speeches": "speech", "speech": "speech"}
 ALLNEWS_MAX_PAGES = 15  # a normal run reads a few pages; --full reads them all
@@ -112,7 +114,7 @@ def notice_id(url: str) -> str:
     """Stable id: the slug of a BNM article (/-/slug, or the last segment of a new-style address), else a
     short hash of the URL."""
     m = re.match(re.escape(BASE) + r"/-/([^?#]+)", url) or re.match(
-        re.escape(BASE) + r"/(?:news-publications/all-news|our-roles/[a-z0-9/-]+?)/([a-z0-9][^/?#]*)/?$", url)
+        re.escape(BASE) + r"/(?:news|news-publications/all-news|our-roles/[a-z0-9/-]+?)/([a-z0-9][^/?#]*)/?$", url)
     if m:
         slug = m.group(1).strip("/")
         if re.fullmatch(r"[A-Za-z0-9._~-]+", slug):  # URL-safe slug only
@@ -161,7 +163,7 @@ def parse_allnews_listing(html: str) -> list[dict]:
     items, seen = [], set()
     for a in soup.find_all("a", href=True):
         href = a["href"].split("#")[0]
-        m = re.fullmatch(re.escape(ALLNEWS_PATH) + r"([^/?]+)/?", href)
+        m = re.fullmatch(r"(?:%s|%s)([^/?]+)/?" % (re.escape(ALLNEWS_PATH), re.escape(LEGACY_ALLNEWS_PATH)), href)
         if not m or href in seen:
             continue
         texts = [_clean(x.get_text()) for x in a.find_all("span") if _clean(x.get_text())]
@@ -278,7 +280,7 @@ def now_iso() -> str:
 
 
 # -------------------------------------------------------------------------- core
-ARTICLE_PREFIXES = (BASE + "/-/", BASE + ALLNEWS_PATH, BASE + "/our-roles/")
+ARTICLE_PREFIXES = (BASE + "/-/", BASE + ALLNEWS_PATH, BASE + LEGACY_ALLNEWS_PATH, BASE + "/our-roles/")
 
 
 def fetch_article(client: Client, rec: dict) -> None:
@@ -429,7 +431,7 @@ def stored_lookup() -> tuple[set[str], dict[str, list[tuple[str, str]]], str | N
     idx = read_json(DATA / "index.json", [])
     old: dict[str, list[tuple[str, str]]] = defaultdict(list)
     for r in idx:
-        if not r["url"].startswith(BASE + ALLNEWS_PATH):
+        if not r["url"].startswith((BASE + ALLNEWS_PATH, BASE + LEGACY_ALLNEWS_PATH)):
             old[r["published_date"]].append((r["title"], r.get("category", "notice")))
     return {r["url"] for r in idx}, old, max((r["published_date"] for r in idx), default=None)
 
